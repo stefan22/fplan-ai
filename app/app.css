@@ -595,8 +595,8 @@
         @apply absolute right-2 top-2 z-10 flex size-8 items-center justify-center rounded-md border border-zinc-200 bg-white/95 text-zinc-700 shadow-sm transition-colors hover:bg-white hover:text-black;
       }
 
-      /* RCS item nodes use overflow:hidden + clip-path; flex-center + intrinsic img sizing
-         avoids stretching the bitmap past the clip rect (was hiding bottom floor labels). */
+      /* RCS item nodes use overflow:hidden + clip-path; flex-center keeps the handle
+         above images while JS assigns both layers the same pixel box. */
       .compare-slider-mount [data-rcs='item'] {
         @apply flex min-h-0 flex-col items-center justify-center;
       }
@@ -605,6 +605,16 @@
         box-sizing: border-box;
         min-height: 0;
         padding: 0.25rem 0.25rem 0.75rem;
+      }
+
+      .compare-slider-mount [data-rcs='handle-root'] {
+        z-index: 2;
+      }
+
+      .compare-slider-mount [data-rcs='image'] {
+        flex-shrink: 0;
+        object-fit: contain;
+        object-position: center center;
       }
 
       .compare-fallback {
@@ -1021,37 +1031,33 @@
 
   /* Portaled to document.body — must live at components layer root */
   .compare-lightbox {
-    @apply fixed inset-0 z-100 flex items-center justify-center p-3 sm:p-4;
+    @apply fixed inset-0 z-100;
   }
 
-  /* Dim scrim first — short linear-ish fade (typical modal layer) */
+  /* Backdrop and panel share one duration so open/close feel in sync */
   .compare-lightbox__backdrop {
     @apply absolute inset-0 z-0 bg-black/55;
 
     opacity: 0;
-    transition: opacity 0.14s ease-out;
+    transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .compare-lightbox--visible .compare-lightbox__backdrop {
     opacity: 1;
   }
 
-  /* Shrink-wrap to computed image frame (inline width/height on element) */
+  /* FLIP transform morph (translate + scale) */
   .compare-lightbox__panel {
-    @apply relative z-10 box-border flex max-h-[calc(100dvh-1.5rem)] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 shadow-lg;
+    @apply z-10 box-border flex max-h-[calc(100dvh-1.5rem)] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 shadow-lg;
 
-    opacity: 0;
-    transform: scale(0.94);
-    transform-origin: center center;
-    /* Snappy dialog motion: fast opacity + decelerating scale (no long “float”) */
-    transition:
-      opacity 0.16s ease-out,
-      transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    position: fixed;
+    backface-visibility: hidden;
+    will-change: transform;
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .compare-lightbox--visible .compare-lightbox__panel {
-    opacity: 1;
-    transform: scale(1);
+    transition-delay: 0.03s;
   }
 
   @media (prefers-reduced-motion: reduce) {

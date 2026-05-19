@@ -40,7 +40,7 @@ import {
   smoothScrollToElement,
 } from '../../lib/utils';
 
-const compareSliderImageStyle: CSSProperties = {
+const compareSliderLightboxImageStyle: CSSProperties = {
   objectFit: 'contain',
   objectPosition: 'center center',
   boxSizing: 'border-box',
@@ -49,6 +49,76 @@ const compareSliderImageStyle: CSSProperties = {
   maxWidth: '100%',
   maxHeight: '100%',
   display: 'block',
+};
+
+const computeContainedImageSize = (
+  containerW: number,
+  containerH: number,
+  naturalW: number,
+  naturalH: number
+): { width: number; height: number } => {
+  if (
+    containerW <= 0 ||
+    containerH <= 0 ||
+    naturalW <= 0 ||
+    naturalH <= 0
+  ) {
+    return { width: 0, height: 0 };
+  }
+
+  const scale = Math.min(containerW / naturalW, containerH / naturalH);
+  return {
+    width: naturalW * scale,
+    height: naturalH * scale,
+  };
+};
+
+/** Same pixel box for both layers so flex-centered images align at the seam. */
+const computeSharedCompareImageSize = (
+  containerW: number,
+  containerH: number,
+  beforeW: number,
+  beforeH: number,
+  afterW: number,
+  afterH: number
+): { width: number; height: number } => {
+  const before = computeContainedImageSize(
+    containerW,
+    containerH,
+    beforeW,
+    beforeH
+  );
+  const after = computeContainedImageSize(
+    containerW,
+    containerH,
+    afterW,
+    afterH
+  );
+
+  return {
+    width: Math.max(before.width, after.width),
+    height: Math.max(before.height, after.height),
+  };
+};
+
+const measureCompareSliderContentBox = (
+  mount: HTMLDivElement | null
+): { width: number; height: number } => {
+  const root = mount?.querySelector('[data-rcs="root"]');
+  if (!(root instanceof HTMLElement)) {
+    return { width: 0, height: 0 };
+  }
+
+  const style = getComputedStyle(root);
+  const padX =
+    Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+  const padY =
+    Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+
+  return {
+    width: Math.max(0, root.clientWidth - padX),
+    height: Math.max(0, root.clientHeight - padY),
+  };
 };
 
 const parseResidenceTitle = (
@@ -191,6 +261,64 @@ const computeLightboxFrame = (
   return {
     width: Math.round(Math.max(1, w)),
     height: Math.round(Math.max(1, h)),
+  };
+};
+
+type LightboxPanelRect = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
+const centerLightboxPanel = (frame: {
+  width: number;
+  height: number;
+}): LightboxPanelRect => ({
+  left: (window.innerWidth - frame.width) / 2,
+  top: (window.innerHeight - frame.height) / 2,
+  width: frame.width,
+  height: frame.height,
+});
+
+/** FLIP invert: panel is laid out at `target`, transform visually matches `origin`. */
+const computeLightboxFlipTransform = (
+  origin: LightboxPanelRect,
+  target: LightboxPanelRect
+): string => {
+  const tx = origin.left - target.left;
+  const ty = origin.top - target.top;
+  const sx = origin.width / target.width;
+  const sy = origin.height / target.height;
+  return `translate3d(${tx}px, ${ty}px, 0) scale(${sx}, ${sy})`;
+};
+
+/** Explicit identity — `none` does not interpolate reliably with matrix transforms. */
+const LIGHTBOX_TRANSFORM_OPEN = 'translate3d(0, 0, 0) scale(1, 1)';
+
+const measureCompareInlineRect = (
+  mount: HTMLDivElement | null
+): LightboxPanelRect => {
+  const root = mount?.querySelector('[data-rcs="root"]');
+  const el =
+    root instanceof HTMLElement ? root
+    : mount;
+  const ir = el?.getBoundingClientRect();
+  if (ir && ir.width > 0 && ir.height > 0) {
+    return {
+      left: ir.left,
+      top: ir.top,
+      width: ir.width,
+      height: ir.height,
+    };
+  }
+  const w = 360;
+  const h = 240;
+  return {
+    left: Math.round((window.innerWidth - w) / 2),
+    top: Math.round((window.innerHeight - h) / 2),
+    width: w,
+    height: h,
   };
 };
 
@@ -451,34 +579,192 @@ const GenerationId = () => {
     width: number;
     height: number;
   } | null>(null);
+  const [compareLightboxOriginRect, setCompareLightboxOriginRect] =
+    useState<LightboxPanelRect | null>(null);
   const compareSliderMountRef = useRef<HTMLDivElement>(null);
+  const compareNaturalDimsRef = useRef<{
+    before: { w: number; h: number };
+    after: { w: number; h: number };
+  } | null>(null);
+  const [compareImageSize, setCompareImageSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const lightboxNaturalDimsRef = useRef<{ w: number; h: number } | null>(null);
+  const compareLightboxMorphingRef = useRef(false);
+  const compareLightboxClosingRef = useRef(false);
+  const compareLightboxFramePendingRef = useRef(false);
+  const compareLightboxTargetRectRef = useRef<LightboxPanelRect | null>(null);
+  const lightboxFrameRef = useRef(lightboxFrame);
+  lightboxFrameRef.current = lightboxFrame;
+  const scrollLockSnapshotRef = useRef<{
+    bodyOverflow: string;
+    bodyPaddingRight: string;
+  } | null>(null);
 
-  const openCompareLightbox = () => {
+  const lockBodyScroll = useCallback(() => {
+    if (scrollLockSnapshotRef.current) {
+      return;
+    }
+    const html = document.documentElement;
+    const body = document.body;
+    const scrollGap = window.innerWidth - html.clientWidth;
+    scrollLockSnapshotRef.current = {
+      bodyOverflow: body.style.overflow,
+      bodyPaddingRight: body.style.paddingRight,
+    };
+    if (scrollGap > 0) {
+      body.style.paddingRight = `${scrollGap}px`;
+    }
+    body.style.overflow = 'hidden';
+  }, []);
+
+  const unlockBodyScroll = useCallback(() => {
+    const snap = scrollLockSnapshotRef.current;
+    if (!snap) {
+      return;
+    }
+    const body = document.body;
+    body.style.overflow = snap.bodyOverflow;
+    body.style.paddingRight = snap.bodyPaddingRight;
+    scrollLockSnapshotRef.current = null;
+  }, []);
+
+  const refreshLightboxFrame = useCallback(() => {
+    if (!compareLightboxOpen || compareLightboxMorphingRef.current) {
+      return;
+    }
     const mount = compareSliderMountRef.current;
     const ir = mount?.getBoundingClientRect();
+    const inlineW = ir && ir.width > 0 ? ir.width : 360;
+    const inlineH = ir && ir.height > 0 ? ir.height : 240;
     const pad = 16;
     const maxW = window.innerWidth - pad * 2;
     const maxH = window.innerHeight - pad * 2;
-    const iw = ir && ir.width > 0 ? ir.width : 360;
-    const ih = ir && ir.height > 0 ? ir.height : 240;
-    lightboxNaturalDimsRef.current = null;
-    setLightboxFrame(computeLightboxFrame(0, 0, maxW, maxH, iw, ih));
+    const nd = lightboxNaturalDimsRef.current;
+    setLightboxFrame(
+      computeLightboxFrame(
+        nd?.w ?? 0,
+        nd?.h ?? 0,
+        maxW,
+        maxH,
+        inlineW,
+        inlineH
+      )
+    );
+  }, [compareLightboxOpen]);
+
+  const openCompareLightbox = useCallback(() => {
+    if (compareLightboxOpen || !compareBeforeSrc || !compareAfterSrc) {
+      return;
+    }
+
+    compareLightboxClosingRef.current = false;
+    compareLightboxTargetRectRef.current = null;
+
+    const mount = compareSliderMountRef.current;
+    const inline = measureCompareInlineRect(mount);
+    const contentBox = measureCompareSliderContentBox(mount);
+    const pad = 16;
+    const maxW = window.innerWidth - pad * 2;
+    const maxH = window.innerHeight - pad * 2;
+    const inlineW =
+      contentBox.width > 0 ? contentBox.width : inline.width;
+    const inlineH =
+      contentBox.height > 0 ? contentBox.height : inline.height;
+
+    const cached = compareNaturalDimsRef.current;
+    let naturalW = 0;
+    let naturalH = 0;
+    if (cached) {
+      naturalW = Math.max(cached.before.w, cached.after.w, 0);
+      naturalH = Math.max(cached.before.h, cached.after.h, 0);
+    } else {
+      const stored = lightboxNaturalDimsRef.current;
+      naturalW = stored?.w ?? 0;
+      naturalH = stored?.h ?? 0;
+    }
+
+    if (naturalW > 0 && naturalH > 0) {
+      lightboxNaturalDimsRef.current = { w: naturalW, h: naturalH };
+      compareLightboxFramePendingRef.current = false;
+    } else {
+      compareLightboxFramePendingRef.current = true;
+    }
+
+    compareLightboxMorphingRef.current = true;
+    setCompareLightboxOriginRect(inline);
+    setLightboxFrame(
+      computeLightboxFrame(
+        naturalW,
+        naturalH,
+        maxW,
+        maxH,
+        inlineW,
+        inlineH
+      )
+    );
     setCompareLightboxVisible(false);
     setCompareLightboxOpen(true);
-  };
+
+    if (!cached) {
+      void (async () => {
+        const [a, b] = await Promise.all([
+          loadImageDimensions(compareBeforeSrc),
+          loadImageDimensions(compareAfterSrc),
+        ]);
+        const w = Math.max(a.w, b.w, 0);
+        const h = Math.max(a.h, b.h, 0);
+        if (w <= 0 || h <= 0) {
+          compareLightboxFramePendingRef.current = false;
+          return;
+        }
+        lightboxNaturalDimsRef.current = { w, h };
+        if (compareLightboxMorphingRef.current) {
+          return;
+        }
+        compareLightboxFramePendingRef.current = false;
+        refreshLightboxFrame();
+      })();
+    }
+  }, [
+    compareLightboxOpen,
+    compareBeforeSrc,
+    compareAfterSrc,
+    refreshLightboxFrame,
+  ]);
 
   const closeCompareLightbox = useCallback(() => {
     if (!compareLightboxVisibleRef.current) {
       setCompareLightboxOpen(false);
+      setCompareLightboxOriginRect(null);
+      compareLightboxMorphingRef.current = false;
+      compareLightboxClosingRef.current = false;
+      compareLightboxTargetRectRef.current = null;
+      unlockBodyScroll();
       return;
     }
-    setCompareLightboxVisible(false);
-  }, []);
+    compareLightboxMorphingRef.current = true;
+    compareLightboxClosingRef.current = true;
+    unlockBodyScroll();
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setCompareLightboxOriginRect(
+          measureCompareInlineRect(compareSliderMountRef.current)
+        );
+        setCompareLightboxVisible(false);
+      });
+    });
+  }, [unlockBodyScroll]);
 
   useEffect(() => {
     if (!compareLightboxOpen) {
       setCompareLightboxVisible(false);
+      setCompareLightboxOriginRect(null);
+      compareLightboxMorphingRef.current = false;
+      compareLightboxClosingRef.current = false;
+      compareLightboxTargetRectRef.current = null;
       return;
     }
 
@@ -520,6 +806,9 @@ const GenerationId = () => {
     };
 
     const applyFrame = () => {
+      if (compareLightboxMorphingRef.current) {
+        return;
+      }
       const { inlineW, inlineH } = measureInline();
       const { maxW, maxH } = maxBox();
       const nd = lightboxNaturalDimsRef.current;
@@ -544,7 +833,7 @@ const GenerationId = () => {
         loadImageDimensions(compareBeforeSrc),
         loadImageDimensions(compareAfterSrc),
       ]);
-      if (cancelled) {
+      if (cancelled || compareLightboxMorphingRef.current) {
         return;
       }
       lightboxNaturalDimsRef.current = {
@@ -567,6 +856,93 @@ const GenerationId = () => {
   }, [compareLightboxOpen, compareBeforeSrc, compareAfterSrc]);
 
   useEffect(() => {
+    if (!compareBeforeSrc || !compareAfterSrc) {
+      compareNaturalDimsRef.current = null;
+      setCompareImageSize(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      const [before, after] = await Promise.all([
+        loadImageDimensions(compareBeforeSrc),
+        loadImageDimensions(compareAfterSrc),
+      ]);
+      if (cancelled) {
+        return;
+      }
+
+      compareNaturalDimsRef.current = { before, after };
+
+      const w = Math.max(before.w, after.w, 0);
+      const h = Math.max(before.h, after.h, 0);
+      if (w > 0 && h > 0) {
+        lightboxNaturalDimsRef.current = { w, h };
+      }
+
+      const mount = compareSliderMountRef.current;
+      const contentBox = measureCompareSliderContentBox(mount);
+      const shared = computeSharedCompareImageSize(
+        contentBox.width,
+        contentBox.height,
+        before.w,
+        before.h,
+        after.w,
+        after.h
+      );
+      if (shared.width > 0 && shared.height > 0) {
+        setCompareImageSize(shared);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [compareBeforeSrc, compareAfterSrc]);
+
+  useLayoutEffect(() => {
+    const mount = compareSliderMountRef.current;
+    if (!mount || !compareBeforeSrc || !compareAfterSrc) {
+      return;
+    }
+
+    const applySharedSize = () => {
+      const dims = compareNaturalDimsRef.current;
+      if (!dims) {
+        return;
+      }
+
+      const contentBox = measureCompareSliderContentBox(mount);
+      const shared = computeSharedCompareImageSize(
+        contentBox.width,
+        contentBox.height,
+        dims.before.w,
+        dims.before.h,
+        dims.after.w,
+        dims.after.h
+      );
+
+      if (shared.width > 0 && shared.height > 0) {
+        setCompareImageSize(shared);
+      }
+    };
+
+    applySharedSize();
+
+    const root = mount.querySelector('[data-rcs="root"]');
+    const resizeObserver = new ResizeObserver(applySharedSize);
+    resizeObserver.observe(mount);
+    if (root instanceof HTMLElement) {
+      resizeObserver.observe(root);
+    }
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [compareBeforeSrc, compareAfterSrc]);
+
+  useEffect(() => {
     if (!compareLightboxOpen) {
       return;
     }
@@ -580,24 +956,12 @@ const GenerationId = () => {
       }
     };
 
-    const html = document.documentElement;
-    const body = document.body;
-    const scrollGap = window.innerWidth - html.clientWidth;
-    const prev = {
-      bodyOverflow: body.style.overflow,
-      bodyPaddingRight: body.style.paddingRight,
-    };
-
-    if (scrollGap > 0) {
-      body.style.paddingRight = `${scrollGap}px`;
-    }
-    body.style.overflow = 'hidden';
+    lockBodyScroll();
 
     document.addEventListener('keydown', onKeyDown);
 
     return () => {
-      body.style.overflow = prev.bodyOverflow;
-      body.style.paddingRight = prev.bodyPaddingRight;
+      unlockBodyScroll();
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [
@@ -605,6 +969,8 @@ const GenerationId = () => {
     compareBeforeSrc,
     compareAfterSrc,
     closeCompareLightbox,
+    lockBodyScroll,
+    unlockBodyScroll,
   ]);
 
   useEffect(() => {
@@ -658,6 +1024,26 @@ const GenerationId = () => {
   const projectTitle = project?.name || `Residence ${id}`;
   const { label: projectLabel, number: projectNumber } =
     parseResidenceTitle(projectTitle);
+
+  const compareSliderInlineImageStyle: CSSProperties =
+    compareImageSize ?
+      {
+        width: compareImageSize.width,
+        height: compareImageSize.height,
+        objectFit: 'contain',
+        objectPosition: 'center center',
+        boxSizing: 'border-box',
+        display: 'block',
+        flexShrink: 0,
+      }
+    : {
+        maxWidth: '100%',
+        maxHeight: '100%',
+        objectFit: 'contain',
+        objectPosition: 'center center',
+        boxSizing: 'border-box',
+        display: 'block',
+      };
 
   return (
     <div className="visualizer">
@@ -810,20 +1196,18 @@ const GenerationId = () => {
                       <ReactCompareSliderImage
                         src={compareBeforeSrc}
                         alt="before"
-                        className="compare-img"
                         decoding="async"
                         loading="eager"
-                        style={compareSliderImageStyle}
+                        style={compareSliderInlineImageStyle}
                       />
                     }
                     itemTwo={
                       <ReactCompareSliderImage
                         src={compareAfterSrc}
                         alt="after"
-                        className="compare-img"
                         decoding="async"
                         loading="eager"
-                        style={compareSliderImageStyle}
+                        style={compareSliderInlineImageStyle}
                       />
                     }
                   />
@@ -931,9 +1315,21 @@ const GenerationId = () => {
       {typeof document !== 'undefined' &&
         compareLightboxOpen &&
         lightboxFrame &&
+        compareLightboxOriginRect &&
         compareBeforeSrc &&
         compareAfterSrc &&
         createPortal(
+          (() => {
+            const targetRect =
+              compareLightboxClosingRef.current &&
+              compareLightboxTargetRectRef.current
+                ? compareLightboxTargetRectRef.current
+                : centerLightboxPanel(lightboxFrame);
+            const collapsedTransform = computeLightboxFlipTransform(
+              compareLightboxOriginRect,
+              targetRect
+            );
+            return (
           <div
             className={`compare-lightbox${compareLightboxVisible ? ' compare-lightbox--visible' : ''}`}
             role="dialog"
@@ -947,8 +1343,14 @@ const GenerationId = () => {
             <div
               className="compare-lightbox__panel"
               style={{
-                width: lightboxFrame.width,
-                height: lightboxFrame.height,
+                left: targetRect.left,
+                top: targetRect.top,
+                width: targetRect.width,
+                height: targetRect.height,
+                transform: compareLightboxVisible
+                  ? LIGHTBOX_TRANSFORM_OPEN
+                  : collapsedTransform,
+                transformOrigin: '0 0',
               }}
               onTransitionEnd={(e) => {
                 if (e.target !== e.currentTarget) {
@@ -957,9 +1359,24 @@ const GenerationId = () => {
                 if (e.propertyName !== 'transform') {
                   return;
                 }
-                if (!compareLightboxVisibleRef.current) {
-                  setCompareLightboxOpen(false);
+                if (compareLightboxVisibleRef.current) {
+                  const frame = lightboxFrameRef.current;
+                  if (frame) {
+                    compareLightboxTargetRectRef.current =
+                      centerLightboxPanel(frame);
+                  }
+                  compareLightboxMorphingRef.current = false;
+                  if (compareLightboxFramePendingRef.current) {
+                    compareLightboxFramePendingRef.current = false;
+                    refreshLightboxFrame();
+                  }
+                  return;
                 }
+                compareLightboxMorphingRef.current = false;
+                compareLightboxClosingRef.current = false;
+                compareLightboxTargetRectRef.current = null;
+                setCompareLightboxOpen(false);
+                setCompareLightboxOriginRect(null);
               }}>
               <h2 id="compare-lightbox-heading" className="sr-only">
                 Before and after
@@ -991,7 +1408,7 @@ const GenerationId = () => {
                       className="compare-img"
                       decoding="async"
                       loading="eager"
-                      style={compareSliderImageStyle}
+                      style={compareSliderLightboxImageStyle}
                     />
                   }
                   itemTwo={
@@ -1001,13 +1418,15 @@ const GenerationId = () => {
                       className="compare-img"
                       decoding="async"
                       loading="eager"
-                      style={compareSliderImageStyle}
+                      style={compareSliderLightboxImageStyle}
                     />
                   }
                 />
               </div>
             </div>
-          </div>,
+          </div>
+            );
+          })(),
           document.body
         )}
     </div>
