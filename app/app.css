@@ -399,14 +399,18 @@
     }
 
     .workspace-sticky-footer .workspace-scroll-hint {
-      @apply flex flex-col items-center justify-center gap-0.5 rounded-t-xl border border-b-0 border-zinc-200/95 bg-white/95 px-4 py-2.5 shadow-[0_-6px_28px_-8px_rgba(0,0,0,0.12)] backdrop-blur-sm;
+      @apply flex w-full cursor-pointer appearance-none flex-col items-center justify-center gap-0.5 rounded-t-xl border border-b-0 border-zinc-200/95 bg-white/95 px-4 py-2.5 font-sans shadow-[0_-6px_28px_-8px_rgba(0,0,0,0.12)] backdrop-blur-sm transition-[border-color,background-color,box-shadow] duration-200 ease-out hover:border-zinc-300 hover:bg-white hover:shadow-[0_-8px_32px_-8px_rgba(0,0,0,0.16)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
 
       .footer-hint-label {
-        @apply text-[10px] font-mono uppercase tracking-widest text-zinc-500;
+        @apply text-[10px] font-mono uppercase tracking-widest text-zinc-500 transition-colors duration-200;
       }
 
       .hint-chevron {
         @apply w-5 h-5 text-zinc-500 motion-safe:animate-bounce;
+      }
+
+      &:hover .footer-hint-label {
+        @apply text-zinc-700;
       }
     }
 
@@ -523,10 +527,6 @@
 
         .export {
           @apply h-6 shrink-0 border-none bg-primary px-2 py-0 text-[10px] font-semibold uppercase tracking-wide text-white opacity-100 shadow-sm hover:bg-primary-hover md:h-6 md:px-2.5 md:text-[11px];
-        }
-
-        .share {
-          @apply h-6 shrink-0 bg-black px-2 py-0 text-[10px] font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-zinc-800 md:h-6 md:px-2.5 md:text-[11px];
         }
       }
 
@@ -711,10 +711,6 @@
 
           .export {
             @apply bg-primary text-white hover:bg-orange-600 h-9 border-none shadow-sm;
-          }
-
-          .share {
-            @apply bg-black text-white h-9 shadow-sm hover:bg-zinc-800;
           }
         }
       }

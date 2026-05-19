@@ -5,7 +5,6 @@ import {
   Download,
   Maximize2,
   RefreshCcw,
-  Share2,
   X,
 } from 'lucide-react';
 import {
@@ -38,6 +37,7 @@ import {
   hostedImageDisplayUrl,
   isHostedUrl,
   primeImageCache,
+  smoothScrollToElement,
 } from '../../lib/utils';
 
 const compareSliderImageStyle: CSSProperties = {
@@ -362,6 +362,7 @@ const GenerationId = () => {
 
   const compareRef = useRef<HTMLDivElement>(null);
   const splitRef = useRef<HTMLDivElement>(null);
+  const scrollAnimCancelRef = useRef<(() => void) | null>(null);
   const [splitInView, setSplitInView] = useState(false);
   const [compareInView, setCompareInView] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -383,6 +384,15 @@ const GenerationId = () => {
   const signedInLabel = userName ? `Signed in as ${userName}` : 'Signed in';
 
   const closeMobile = () => setMobileOpen(false);
+
+  const scrollToSplit = useCallback(() => {
+    const el = splitRef.current;
+    if (!el) {
+      return;
+    }
+    scrollAnimCancelRef.current?.();
+    scrollAnimCancelRef.current = smoothScrollToElement(el);
+  }, []);
 
   useEffect(() => {
     const compareEl = compareRef.current;
@@ -725,16 +735,6 @@ const GenerationId = () => {
                   }}>
                   Export file to your computer
                 </button>
-                <button
-                  type="button"
-                  className={mobileRow(
-                    mobileOpen,
-                    isSignedIn ? 'delay-300' : 'delay-200',
-                    'cursor-pointer text-right'
-                  )}
-                  onClick={closeMobile}>
-                  Share file with a friend
-                </button>
               </nav>
             </div>
           </div>
@@ -777,13 +777,6 @@ const GenerationId = () => {
                     className="export text-xs cursor-pointer py-4"
                     disabled={!currentImage || isExporting}>
                     <Download className="mr-1 size-3 shrink-0" /> Export
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => {}}
-                    className="share cursor-pointer text-xs ml-3 py-4">
-                    <Share2 className="mr-1 size-3 shrink-0" />
-                    Share
                   </Button>
                 </div>
               </div>
@@ -851,6 +844,7 @@ const GenerationId = () => {
         </div>
 
         <div
+          id="workspace-split"
           ref={splitRef}
           className={`workspace-split ${isProcessing ? 'is-processing' : ''}`}
           role="region"
@@ -919,13 +913,18 @@ const GenerationId = () => {
           : 'pointer-events-none translate-y-full opacity-0'
         }`}
         aria-hidden={!showScrollHintFooter}
-        aria-label="Scroll for side-by-side originals">
+        aria-label="Jump to side-by-side before and after">
         <div
           className={`workspace-sticky-footer-inner ${showScrollHintFooter ? 'pointer-events-auto' : 'pointer-events-none'}`}>
-          <div className="workspace-scroll-hint">
+          <button
+            type="button"
+            className="workspace-scroll-hint"
+            onClick={scrollToSplit}
+            tabIndex={showScrollHintFooter ? 0 : -1}
+            aria-label="Scroll to before and after views">
             <ChevronDown className="hint-chevron" aria-hidden />
             <span className="footer-hint-label">Before and after</span>
-          </div>
+          </button>
         </div>
       </footer>
 

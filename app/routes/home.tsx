@@ -11,7 +11,10 @@ import {
   fetchPublicGalleryItems,
   getProjects,
 } from '../../lib/puter.action';
-import { buildPublicProjectAssetUrl } from '../../lib/utils';
+import {
+  buildPublicProjectAssetUrl,
+  smoothScrollToElement,
+} from '../../lib/utils';
 import type { Route } from './+types/home';
 
 export function meta({}: Route.MetaArgs) {
@@ -31,6 +34,17 @@ export default function Home() {
   const [galleryItems, setGalleryItems] = useState<PublicGalleryItem[]>([]);
   const [projects, setProjects] = useState<DesignItem[]>([]);
   const isCreatingProjectRef = useRef(false);
+  const uploadRef = useRef<HTMLDivElement>(null);
+  const scrollAnimCancelRef = useRef<(() => void) | null>(null);
+
+  const scrollToUpload = useCallback(() => {
+    const el = uploadRef.current;
+    if (!el) {
+      return;
+    }
+    scrollAnimCancelRef.current?.();
+    scrollAnimCancelRef.current = smoothScrollToElement(el);
+  }, []);
 
   const loadGallery = useCallback(async () => {
     const items = await fetchPublicGalleryItems();
@@ -137,7 +151,13 @@ export default function Home() {
 
         <div className="actions">
           {isSignedIn ?
-            <a href="#upload" className="cta">
+            <a
+              href="#upload"
+              className="cta"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToUpload();
+              }}>
               Start Building <ArrowRight className="icon" />
             </a>
           : <button
@@ -151,7 +171,7 @@ export default function Home() {
           }
         </div>
 
-        <div id="upload" className="upload-shell">
+        <div id="upload" ref={uploadRef} className="upload-shell">
           <div className="grid-overlay" />
 
           <div className="upload-card">

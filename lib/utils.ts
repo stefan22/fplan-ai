@@ -374,3 +374,65 @@ export const exportImageToFile = async (
   triggerBlobDownload(blob, filename);
   return true;
 };
+
+/** Ease-out cubic — steady motion that slows near the end (no ease-in-out flat middle). */
+const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
+
+/**
+ * Scrolls to an element slightly slower than native smooth scroll.
+ * Temporarily disables `scroll-behavior: smooth` on `<html>` to avoid fighting the animation.
+ */
+export const smoothScrollToElement = (element: HTMLElement): (() => void) => {
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    element.scrollIntoView({ block: 'start', behavior: 'instant' });
+    return () => {};
+  }
+
+  const startY = window.scrollY;
+  const rect = element.getBoundingClientRect();
+  const maxY = Math.max(
+    0,
+    document.documentElement.scrollHeight - window.innerHeight
+  );
+  const targetY = Math.min(maxY, Math.max(0, startY + rect.top));
+  const distance = Math.abs(targetY - startY);
+
+  if (distance < 2) {
+    return () => {};
+  }
+
+  const duration = Math.min(950, Math.max(700, distance * 0.72));
+  const html = document.documentElement;
+  const prevScrollBehavior = html.style.scrollBehavior;
+  html.style.scrollBehavior = 'auto';
+
+  let rafId = 0;
+  let startTime: number | null = null;
+
+  const finish = () => {
+    html.style.scrollBehavior = prevScrollBehavior;
+  };
+
+  const step = (timestamp: number) => {
+    if (startTime === null) {
+      startTime = timestamp;
+    }
+    const progress = Math.min((timestamp - startTime) / duration, 1);
+    window.scrollTo(0, startY + (targetY - startY) * easeOutCubic(progress));
+    if (progress < 1) {
+      rafId = requestAnimationFrame(step);
+    } else {
+      finish();
+    }
+  };
+
+  rafId = requestAnimationFrame(step);
+
+  return () => {
+    cancelAnimationFrame(rafId);
+    finish();
+  };
+};
