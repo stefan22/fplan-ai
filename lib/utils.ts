@@ -320,3 +320,57 @@ export const imageUrlToPngBlob = async (url: string): Promise<Blob | null> => {
     return null;
   }
 };
+
+const triggerBlobDownload = (blob: Blob, filename: string): void => {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(objectUrl);
+};
+
+export const exportImageToFile = async (
+  url: string,
+  filename: string
+): Promise<boolean> => {
+  const blob =
+    (await imageUrlToPngBlob(url)) ??
+    (await fetchBlobFromUrl(url))?.blob ??
+    null;
+
+  if (!blob) {
+    return false;
+  }
+
+  if (
+    typeof window !== 'undefined' &&
+    'showSaveFilePicker' in window &&
+    typeof window.showSaveFilePicker === 'function'
+  ) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [
+          {
+            description: 'PNG Image',
+            accept: { 'image/png': ['.png'] },
+          },
+        ],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return true;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return true;
+      }
+    }
+  }
+
+  triggerBlobDownload(blob, filename);
+  return true;
+};

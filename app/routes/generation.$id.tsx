@@ -34,6 +34,7 @@ import Button from '../../components/ui/Button';
 import { generate3DView } from '../../lib/ai.action';
 import { createProject, getProjectById } from '../../lib/puter.action';
 import {
+  exportImageToFile,
   hostedImageDisplayUrl,
   isHostedUrl,
   primeImageCache,
@@ -223,22 +224,29 @@ const GenerationId = () => {
   const [isProjectLoading, setIsProjectLoading] = useState(() => Boolean(id));
 
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [currentImage, setCurrentImage] = useState<string | null>(
     locationState?.initialRender ?? null
   );
 
-  const handleExport = () => {
+  const handleExport = async () => {
     const exportImage = currentImage || project?.renderedImage;
-    if (!exportImage) {
+    if (!exportImage || isExporting) {
       return;
     }
 
-    const link = document.createElement('a');
-    link.href = exportImage;
-    link.download = `floorplan-${id || 'design'}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    setIsExporting(true);
+    try {
+      const saved = await exportImageToFile(
+        exportImage,
+        `floorplan-${id || 'design'}.png`
+      );
+      if (!saved) {
+        console.error('Export failed: could not read image data');
+      }
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const runGeneration = async (item: DesignItem) => {
@@ -710,9 +718,10 @@ const GenerationId = () => {
                     isSignedIn ? 'delay-200' : 'delay-150',
                     'cursor-pointer text-right'
                   )}
+                  disabled={!currentImage || isExporting}
                   onClick={() => {
                     closeMobile();
-                    handleExport();
+                    void handleExport();
                   }}>
                   Export file to your computer
                 </button>
@@ -764,9 +773,9 @@ const GenerationId = () => {
                 <div className="panel-actions workspace-header-actions">
                   <Button
                     size="md"
-                    onClick={handleExport}
+                    onClick={() => void handleExport()}
                     className="export text-xs cursor-pointer py-4"
-                    disabled={!currentImage}>
+                    disabled={!currentImage || isExporting}>
                     <Download className="mr-1 size-3 shrink-0" /> Export
                   </Button>
                   <Button
