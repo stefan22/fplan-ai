@@ -186,7 +186,7 @@ export default function Home() {
               </div>
 
               <h3 className="font-semibold">Upload your floor plan</h3>
-              <p>Supports JPG, PNG, formats up to 10MB</p>
+              <p>Supports JPG, PNG, and PDF (single page) up to 50 MB</p>
             </div>
 
             <Upload onComplete={handleUploadComplete} />
