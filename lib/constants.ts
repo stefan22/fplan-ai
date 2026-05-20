@@ -1,5 +1,15 @@
 export const PUTER_WORKER_URL = import.meta.env.VITE_PUTER_WORKER_URL || '';
 
+export const ALLOWED_UPLOAD_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+
+export const ALLOWED_UPLOAD_ACCEPT =
+  'application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp';
+
 // Storage Paths
 export const STORAGE_PATHS = {
   ROOT: 'floorplan',

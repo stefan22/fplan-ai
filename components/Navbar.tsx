@@ -76,11 +76,11 @@ const Navbar = () => {
     }
   }, [isSignedIn]);
 
-  // useEffect(() => {
-  //   if (mobileOpen) {
-  //     setMobileMenuHasOpened(true);
-  //   }
-  // }, [mobileOpen]);
+  useEffect(() => {
+    if (mobileOpen) {
+      setMobileMenuHasOpened(true);
+    }
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (!mobileOpen) {
@@ -96,6 +96,7 @@ const Navbar = () => {
   }, [mobileOpen]);
 
   const closeMobile = () => setMobileOpen(false);
+  const navLinkClass = 'btn btn--ghost btn--sm';
 
   return (
     <header className="navbar not-prose">

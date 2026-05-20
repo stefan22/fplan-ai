@@ -21,7 +21,13 @@ import {
   ReactCompareSliderImage,
 } from 'react-compare-slider';
 import { createPortal } from 'react-dom';
-import { Link, useLocation, useOutletContext, useParams } from 'react-router';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
 
 import Button from '../../components/ui/Button';
 import { generate3DView } from '../../lib/ai.action';
@@ -51,7 +57,12 @@ const computeContainedImageSize = (
   naturalW: number,
   naturalH: number
 ): { width: number; height: number } => {
-  if (containerW <= 0 || containerH <= 0 || naturalW <= 0 || naturalH <= 0) {
+  if (
+    containerW <= 0 ||
+    containerH <= 0 ||
+    naturalW <= 0 ||
+    naturalH <= 0
+  ) {
     return { width: 0, height: 0 };
   }
 
@@ -100,11 +111,9 @@ const measureCompareSliderContentBox = (
 
   const style = getComputedStyle(root);
   const padX =
-    Number.parseFloat(style.paddingLeft) +
-    Number.parseFloat(style.paddingRight);
+    Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
   const padY =
-    Number.parseFloat(style.paddingTop) +
-    Number.parseFloat(style.paddingBottom);
+    Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
 
   return {
     width: Math.max(0, root.clientWidth - padX),
@@ -198,7 +207,7 @@ function VisualizerMobileMenuIcon({ open }: { open: boolean }) {
 }
 
 const loadImageDimensions = (src: string): Promise<{ w: number; h: number }> =>
-  new Promise(resolve => {
+  new Promise((resolve) => {
     const img = new Image();
     img.onload = () =>
       resolve({
@@ -291,7 +300,9 @@ const measureCompareInlineRect = (
   mount: HTMLDivElement | null
 ): LightboxPanelRect => {
   const root = mount?.querySelector('[data-rcs="root"]');
-  const el = root instanceof HTMLElement ? root : mount;
+  const el =
+    root instanceof HTMLElement ? root
+    : mount;
   const ir = el?.getBoundingClientRect();
   if (ir && ir.width > 0 && ir.height > 0) {
     return {
@@ -313,8 +324,10 @@ const measureCompareInlineRect = (
 
 const GenerationId = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const location = useLocation();
-  const { userId, isSignedIn, userName } = useOutletContext<AuthContext>();
+  const { userId, isSignedIn, userName, signIn, signOut } =
+    useOutletContext<AuthContext>();
 
   const locationState = location.state as GenerateLocationState | null;
 
@@ -630,7 +643,14 @@ const GenerationId = () => {
     const maxH = window.innerHeight - pad * 2;
     const nd = lightboxNaturalDimsRef.current;
     setLightboxFrame(
-      computeLightboxFrame(nd?.w ?? 0, nd?.h ?? 0, maxW, maxH, inlineW, inlineH)
+      computeLightboxFrame(
+        nd?.w ?? 0,
+        nd?.h ?? 0,
+        maxW,
+        maxH,
+        inlineW,
+        inlineH
+      )
     );
   }, [compareLightboxOpen]);
 
@@ -648,8 +668,10 @@ const GenerationId = () => {
     const pad = 16;
     const maxW = window.innerWidth - pad * 2;
     const maxH = window.innerHeight - pad * 2;
-    const inlineW = contentBox.width > 0 ? contentBox.width : inline.width;
-    const inlineH = contentBox.height > 0 ? contentBox.height : inline.height;
+    const inlineW =
+      contentBox.width > 0 ? contentBox.width : inline.width;
+    const inlineH =
+      contentBox.height > 0 ? contentBox.height : inline.height;
 
     const cached = compareNaturalDimsRef.current;
     let naturalW = 0;
@@ -673,7 +695,14 @@ const GenerationId = () => {
     compareLightboxMorphingRef.current = true;
     setCompareLightboxOriginRect(inline);
     setLightboxFrame(
-      computeLightboxFrame(naturalW, naturalH, maxW, maxH, inlineW, inlineH)
+      computeLightboxFrame(
+        naturalW,
+        naturalH,
+        maxW,
+        maxH,
+        inlineW,
+        inlineH
+      )
     );
     setCompareLightboxVisible(false);
     setCompareLightboxOpen(true);
@@ -1046,7 +1075,7 @@ const GenerationId = () => {
             <button
               type="button"
               className="-m-0.5 rounded-lg p-2 text-zinc-600 transition-colors hover:bg-zinc-100 md:hidden"
-              onClick={() => setMobileOpen(o => !o)}
+              onClick={() => setMobileOpen((o) => !o)}
               aria-expanded={mobileOpen}
               aria-controls="visualizer-mobile-menu"
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}>
@@ -1292,113 +1321,110 @@ const GenerationId = () => {
         createPortal(
           (() => {
             const targetRect =
-              (
-                compareLightboxClosingRef.current &&
-                compareLightboxTargetRectRef.current
-              ) ?
-                compareLightboxTargetRectRef.current
-              : centerLightboxPanel(lightboxFrame);
+              compareLightboxClosingRef.current &&
+              compareLightboxTargetRectRef.current
+                ? compareLightboxTargetRectRef.current
+                : centerLightboxPanel(lightboxFrame);
             const collapsedTransform = computeLightboxFlipTransform(
               compareLightboxOriginRect,
               targetRect
             );
             return (
-              <div
-                className={`compare-lightbox${compareLightboxVisible ? ' compare-lightbox--visible' : ''}`}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="compare-lightbox-heading">
-                <div
-                  className="compare-lightbox__backdrop"
-                  aria-hidden
-                  onClick={closeCompareLightbox}
-                />
-                <div
-                  className="compare-lightbox__panel"
+          <div
+            className={`compare-lightbox${compareLightboxVisible ? ' compare-lightbox--visible' : ''}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="compare-lightbox-heading">
+            <div
+              className="compare-lightbox__backdrop"
+              aria-hidden
+              onClick={closeCompareLightbox}
+            />
+            <div
+              className="compare-lightbox__panel"
+              style={{
+                left: targetRect.left,
+                top: targetRect.top,
+                width: targetRect.width,
+                height: targetRect.height,
+                transform: compareLightboxVisible
+                  ? LIGHTBOX_TRANSFORM_OPEN
+                  : collapsedTransform,
+                transformOrigin: '0 0',
+              }}
+              onTransitionEnd={(e) => {
+                if (e.target !== e.currentTarget) {
+                  return;
+                }
+                if (e.propertyName !== 'transform') {
+                  return;
+                }
+                if (compareLightboxVisibleRef.current) {
+                  const frame = lightboxFrameRef.current;
+                  if (frame) {
+                    compareLightboxTargetRectRef.current =
+                      centerLightboxPanel(frame);
+                  }
+                  compareLightboxMorphingRef.current = false;
+                  if (compareLightboxFramePendingRef.current) {
+                    compareLightboxFramePendingRef.current = false;
+                    refreshLightboxFrame();
+                  }
+                  return;
+                }
+                compareLightboxMorphingRef.current = false;
+                compareLightboxClosingRef.current = false;
+                compareLightboxTargetRectRef.current = null;
+                setCompareLightboxOpen(false);
+                setCompareLightboxOriginRect(null);
+              }}>
+              <h2 id="compare-lightbox-heading" className="sr-only">
+                Before and after
+              </h2>
+              <button
+                type="button"
+                className="compare-lightbox__close"
+                aria-label="Close enlarged comparison"
+                onClick={closeCompareLightbox}>
+                <X className="size-5" aria-hidden />
+              </button>
+              <div className="compare-lightbox__body">
+                <ReactCompareSlider
+                  key="compare-lightbox-slider"
+                  defaultValue={50}
+                  onlyHandleDraggable={false}
+                  handle={compareSliderHandleLightbox}
+                  className="compare-lightbox__slider"
                   style={{
-                    left: targetRect.left,
-                    top: targetRect.top,
-                    width: targetRect.width,
-                    height: targetRect.height,
-                    transform:
-                      compareLightboxVisible ?
-                        LIGHTBOX_TRANSFORM_OPEN
-                      : collapsedTransform,
-                    transformOrigin: '0 0',
+                    width: '100%',
+                    height: '100%',
+                    maxHeight: '100%',
+                    boxSizing: 'border-box',
                   }}
-                  onTransitionEnd={e => {
-                    if (e.target !== e.currentTarget) {
-                      return;
-                    }
-                    if (e.propertyName !== 'transform') {
-                      return;
-                    }
-                    if (compareLightboxVisibleRef.current) {
-                      const frame = lightboxFrameRef.current;
-                      if (frame) {
-                        compareLightboxTargetRectRef.current =
-                          centerLightboxPanel(frame);
-                      }
-                      compareLightboxMorphingRef.current = false;
-                      if (compareLightboxFramePendingRef.current) {
-                        compareLightboxFramePendingRef.current = false;
-                        refreshLightboxFrame();
-                      }
-                      return;
-                    }
-                    compareLightboxMorphingRef.current = false;
-                    compareLightboxClosingRef.current = false;
-                    compareLightboxTargetRectRef.current = null;
-                    setCompareLightboxOpen(false);
-                    setCompareLightboxOriginRect(null);
-                  }}>
-                  <h2 id="compare-lightbox-heading" className="sr-only">
-                    Before and after
-                  </h2>
-                  <button
-                    type="button"
-                    className="compare-lightbox__close"
-                    aria-label="Close enlarged comparison"
-                    onClick={closeCompareLightbox}>
-                    <X className="size-5" aria-hidden />
-                  </button>
-                  <div className="compare-lightbox__body">
-                    <ReactCompareSlider
-                      key="compare-lightbox-slider"
-                      defaultValue={50}
-                      onlyHandleDraggable={false}
-                      handle={compareSliderHandleLightbox}
-                      className="compare-lightbox__slider"
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        maxHeight: '100%',
-                        boxSizing: 'border-box',
-                      }}
-                      itemOne={
-                        <ReactCompareSliderImage
-                          src={compareBeforeSrc}
-                          alt="before"
-                          className="compare-img"
-                          decoding="async"
-                          loading="eager"
-                          style={compareSliderLightboxImageStyle}
-                        />
-                      }
-                      itemTwo={
-                        <ReactCompareSliderImage
-                          src={compareAfterSrc}
-                          alt="after"
-                          className="compare-img"
-                          decoding="async"
-                          loading="eager"
-                          style={compareSliderLightboxImageStyle}
-                        />
-                      }
+                  itemOne={
+                    <ReactCompareSliderImage
+                      src={compareBeforeSrc}
+                      alt="before"
+                      className="compare-img"
+                      decoding="async"
+                      loading="eager"
+                      style={compareSliderLightboxImageStyle}
                     />
-                  </div>
-                </div>
+                  }
+                  itemTwo={
+                    <ReactCompareSliderImage
+                      src={compareAfterSrc}
+                      alt="after"
+                      className="compare-img"
+                      decoding="async"
+                      loading="eager"
+                      style={compareSliderLightboxImageStyle}
+                    />
+                  }
+                />
               </div>
+            </div>
+          </div>
             );
           })(),
           document.body
