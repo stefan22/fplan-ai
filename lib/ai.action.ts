@@ -1,7 +1,7 @@
 import puter from '@heyputer/puter.js';
 
 import { FLOOR_PLAN_RENDER_PROMPT } from './constants';
-import { normalizeToRenderSquare } from './normalizeImage';
+import { prepareSourceImage } from './normalizeImage';
 
 export const fetchAsDataUrl = async (url: string): Promise<string> => {
   const response = await fetch(url);
@@ -25,7 +25,7 @@ export const generate3DView = async ({ sourceImage }: Generate3DViewParams) => {
     sourceImage.startsWith('data:') ? sourceImage : (
       await fetchAsDataUrl(sourceImage)
     );
-  const normalizedDataUrl = await normalizeToRenderSquare(dataUrl);
+  const normalizedDataUrl = await prepareSourceImage(dataUrl);
 
   const base64Data = normalizedDataUrl.split(',')[1];
   const mimeType = normalizedDataUrl.split(';')[0].split(':')[1];
@@ -48,10 +48,11 @@ export const generate3DView = async ({ sourceImage }: Generate3DViewParams) => {
     return { renderedImage: null, renderedPath: undefined };
   }
 
-  const renderedImage =
+  const renderedImage = await prepareSourceImage(
     rawImageUrl.startsWith('data:') ? rawImageUrl : (
       await fetchAsDataUrl(rawImageUrl)
-    );
+    )
+  );
 
   return { renderedImage, renderedPath: undefined };
 };
