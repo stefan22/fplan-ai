@@ -1,6 +1,11 @@
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { SplitText } from 'gsap/SplitText';
 import { ArrowRight, ArrowUpRight, Clock, Layers } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router';
+
+gsap.registerPlugin(useGSAP, SplitText);
 
 import Navbar from '../../components/Navbar';
 import { ProjectImage } from '../../components/ProjectImage';
@@ -35,7 +40,39 @@ export default function Home() {
   const [projects, setProjects] = useState<DesignItem[]>([]);
   const isCreatingProjectRef = useRef(false);
   const uploadRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const scrollAnimCancelRef = useRef<(() => void) | null>(null);
+
+  // Reveal the hero heading: first it slides up into place from the bottom
+  // (transform only, for smoothness); once it's settled, each word fades
+  // 50% -> 100% opacity, cascading left-to-right and top line first.
+  useGSAP(() => {
+    const heading = headingRef.current;
+    if (!heading) {
+      return;
+    }
+
+    const split = new SplitText(heading, { type: 'lines,words' });
+
+    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
+    tl.from(heading, {
+      yPercent: 100,
+      duration: 0.8,
+      force3D: true,
+    }).fromTo(
+      split.words,
+      { opacity: 0.5 },
+      {
+        opacity: 1,
+        duration: 0.5,
+        ease: 'power2.out',
+        stagger: 0.07,
+      }
+    );
+
+    return () => split.revert();
+  }, []);
 
   // Scroll to the upload section
   const scrollToUpload = useCallback(() => {
@@ -143,8 +180,10 @@ export default function Home() {
           <p>Introducing FLOOR-PLAN</p>
         </div>
 
-        <h1 className="md:text-8xl">
-          Build Beautiful Spaces You Can See.
+        <h1 ref={headingRef} className="md:text-8xl">
+          Build Beautiful Spaces
+          <br />
+          You Can See.
           <br />
           In Seconds. Free.
         </h1>
