@@ -1,6 +1,7 @@
 import puter from '@heyputer/puter.js';
 
 import { FLOOR_PLAN_RENDER_PROMPT } from './constants';
+import { normalizeToRenderSquare } from './normalizeImage';
 
 export const fetchAsDataUrl = async (url: string): Promise<string> => {
   const response = await fetch(url);
@@ -24,9 +25,10 @@ export const generate3DView = async ({ sourceImage }: Generate3DViewParams) => {
     sourceImage.startsWith('data:') ? sourceImage : (
       await fetchAsDataUrl(sourceImage)
     );
+  const normalizedDataUrl = await normalizeToRenderSquare(dataUrl);
 
-  const base64Data = dataUrl.split(',')[1];
-  const mimeType = dataUrl.split(';')[0].split(':')[1];
+  const base64Data = normalizedDataUrl.split(',')[1];
+  const mimeType = normalizedDataUrl.split(';')[0].split(':')[1];
 
   if (!mimeType || !base64Data) {
     throw new Error('Invalid source image payload');

@@ -1,5 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 
+import { normalizeToRenderSquare } from './normalizeImage';
+
 const MAX_RENDER_DIMENSION = 4096;
 const BASE_RENDER_SCALE = 2;
 
@@ -21,14 +23,6 @@ export type PdfToImageResult = {
   dataUrl: string;
   pageCount: number;
 };
-
-const blobToDataUrl = (blob: Blob): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error('Failed to read converted PDF image'));
-    reader.readAsDataURL(blob);
-  });
 
 export const pdfToImageDataUrl = async (file: File): Promise<PdfToImageResult> => {
   ensurePdfWorker();
@@ -58,26 +52,24 @@ export const pdfToImageDataUrl = async (file: File): Promise<PdfToImageResult> =
     canvas.width = Math.floor(viewport.width);
     canvas.height = Math.floor(viewport.height);
 
+    const context = canvas.getContext('2d');
+    if (!context) {
+      throw new Error('Failed to prepare PDF render canvas');
+    }
+
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
     const renderTask = page.render({
       canvas,
+      canvasContext: context,
       viewport,
     });
 
     await renderTask.promise;
 
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) {
-            reject(new Error('Failed to convert PDF page to image'));
-            return;
-          }
-
-          void blobToDataUrl(blob).then(resolve).catch(reject);
-        },
-        'image/png'
-      );
-    });
+    const rawDataUrl = canvas.toDataURL('image/png');
+    const dataUrl = await normalizeToRenderSquare(rawDataUrl);
 
     return { dataUrl, pageCount };
   } catch (error) {

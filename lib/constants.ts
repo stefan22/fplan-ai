@@ -7,7 +7,8 @@ export const ALLOWED_UPLOAD_MIME_TYPES = [
   'application/pdf',
 ] as const;
 
-export const ALLOWED_UPLOAD_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf';
+export const ALLOWED_UPLOAD_ACCEPT =
+  'application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp';
 
 // Storage Paths
 export const STORAGE_PATHS = {

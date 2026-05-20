@@ -107,6 +107,8 @@ const Upload = ({ onComplete }: UploadProps) => {
       try {
         let base64Data: string;
 
+        const { normalizeToRenderSquare } = await import('../lib/normalizeImage');
+
         if (isPdfFile(selectedFile)) {
           setIsConvertingPdf(true);
           const { pdfToImageDataUrl } = await import('../lib/pdfToImage');
@@ -119,7 +121,8 @@ const Upload = ({ onComplete }: UploadProps) => {
             );
           }
         } else {
-          base64Data = await readFileAsDataUrl(selectedFile);
+          const rawDataUrl = await readFileAsDataUrl(selectedFile);
+          base64Data = await normalizeToRenderSquare(rawDataUrl);
         }
 
         startProgressAnimation(base64Data);
