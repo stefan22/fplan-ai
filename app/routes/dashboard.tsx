@@ -12,7 +12,7 @@ export function meta({}: Route.MetaArgs) {
     { title: 'Saved projects · Floor Plan' },
     {
       name: 'description',
-      content: 'Open and manage your Puter-saved floor plan renders.',
+      content: 'Upload a floor plan to generate new 3D renders.',
     },
   ];
 }
@@ -23,6 +23,7 @@ export default function Dashboard() {
   const [projects, setProjects] = useState<DesignItem[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Fetch the projects when the page loads or when the pathname changes
   useEffect(() => {
     if (!isSignedIn) {
       setProjects([]);

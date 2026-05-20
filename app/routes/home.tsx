@@ -37,6 +37,7 @@ export default function Home() {
   const uploadRef = useRef<HTMLDivElement>(null);
   const scrollAnimCancelRef = useRef<(() => void) | null>(null);
 
+  // Scroll to the upload section
   const scrollToUpload = useCallback(() => {
     const el = uploadRef.current;
     if (!el) {
@@ -46,11 +47,13 @@ export default function Home() {
     scrollAnimCancelRef.current = smoothScrollToElement(el);
   }, []);
 
+  // Fetch the gallery items when the page loads or when the pathname changes
   const loadGallery = useCallback(async () => {
     const items = await fetchPublicGalleryItems();
     setGalleryItems(items);
   }, []);
 
+  // Fetch the projects when the page loads or when the pathname changes
   useEffect(() => {
     if (!FEATURES.sharing) {
       setGalleryItems([]);
@@ -59,6 +62,7 @@ export default function Home() {
     void loadGallery();
   }, [loadGallery, location.pathname]);
 
+  // Fetch the projects when the page loads or when the pathname changes
   useEffect(() => {
     if (!FEATURES.sharing || location.pathname !== '/') {
       return;
@@ -84,6 +88,7 @@ export default function Home() {
     })();
   }, [isSignedIn, location.pathname]);
 
+  // If the user is already on the home page, scroll to the upload section
   const handleUploadComplete = async (base64Image: string) => {
     if (isCreatingProjectRef.current) {
       return;
