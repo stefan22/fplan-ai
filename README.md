@@ -1,8 +1,8 @@
 # Floor-Plan AI application
 
- - Web app for uploading a 2D floor plan and generating a photorealistic top-down 3D render. 
+The application allows users to convert 2D floor plans (PNG, JPG, or PDF) into downloadable, photorealistic 3D renders using AI.
 
- - Sign in to upload and save your newly 3D rendered transformed image to your dashboard.
+[Floor Plan AI](https://fplan-ai.vercel.app/)
 
 ## Tech-stack
 
