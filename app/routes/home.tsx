@@ -35,7 +35,72 @@ export default function Home() {
   const [projects, setProjects] = useState<DesignItem[]>([]);
   const isCreatingProjectRef = useRef(false);
   const uploadRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const subheadingRef = useRef<HTMLParagraphElement>(null);
   const scrollAnimCancelRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+
+    void (async () => {
+      const heading = headingRef.current;
+      const subheading = subheadingRef.current;
+
+      if (!heading || !subheading) {
+        return;
+      }
+
+      const [gsapModule, splitTextModule] = await Promise.all([
+        import('gsap'),
+        import('gsap/SplitText'),
+      ]);
+
+      if (cancelled) {
+        return;
+      }
+
+      const gsap = gsapModule.default;
+      const { SplitText } = splitTextModule;
+
+      gsap.registerPlugin(SplitText);
+
+      const split = new SplitText(heading, { type: 'words' });
+      const subheadingSplit = new SplitText(subheading, { type: 'words' });
+      const tl = gsap.timeline();
+
+      tl.from(split.words, {
+        y: 100,
+        autoAlpha: 0,
+        stagger: {
+          amount: 0.5,
+          from: 'random',
+        },
+      }).from(
+        subheadingSplit.words,
+        {
+          y: 100,
+          autoAlpha: 0,
+          stagger: {
+            amount: 0.85,
+            from: 'random',
+          },
+        },
+        '-=1'
+      );
+
+      cleanup = () => {
+        tl.kill();
+        split.revert();
+        subheadingSplit.revert();
+      };
+    })();
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, []);
 
   // Scroll to the upload section
   const scrollToUpload = useCallback(() => {
@@ -143,15 +208,17 @@ export default function Home() {
           <p>Introducing FLOOR-PLAN</p>
         </div>
 
-        <h1 className="md:text-8xl">
-          Build Beautiful Spaces You Can See.
+        <h1 ref={headingRef} className="md:text-8xl">
+          Build Beautiful Spaces
+          <br />
+          You Can See.
           <br />
           In Seconds. Free.
         </h1>
 
-        <p className="subtitle">
+        <p ref={subheadingRef} id="subtitle" className="subtitle">
           Turn sketches and uploads into clear visuals—iterate quickly and
-          preview renders without a heavyweight workflow.
+          preview renders without a heavyweight workflow.{' '}
         </p>
 
         <div className="actions">
@@ -201,7 +268,7 @@ export default function Home() {
               <h2>Projects</h2>
               <p className="text font-normal">
                 Your saved work appears below when signed in. Community sharing
-                is temporarily disabled.
+                is temporarily disabled.{' '}
               </p>
             </div>
           </div>
@@ -234,6 +301,7 @@ export default function Home() {
                       <div className="meta">
                         <Clock size={12} />
                         <span>
+                          {' '}
                           {new Intl.DateTimeFormat('en-GB', {
                             year: 'numeric',
                             month: 'short',
@@ -286,6 +354,7 @@ export default function Home() {
                         <div className="meta">
                           <Clock size={12} />
                           <span>
+                            {' '}
                             {new Intl.DateTimeFormat('en-GB', {
                               year: 'numeric',
                               month: 'short',
