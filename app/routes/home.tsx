@@ -5,7 +5,7 @@ import { ArrowRight, ArrowUpRight, Clock, Layers } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router';
 
-gsap.registerPlugin(useGSAP, SplitText);
+gsap.registerPlugin(SplitText);
 
 import Navbar from '../../components/Navbar';
 import { ProjectImage } from '../../components/ProjectImage';
@@ -41,37 +41,41 @@ export default function Home() {
   const isCreatingProjectRef = useRef(false);
   const uploadRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const subheadingRef = useRef<HTMLParagraphElement>(null);
   const scrollAnimCancelRef = useRef<(() => void) | null>(null);
 
-  // Reveal the hero heading: first it slides up into place from the bottom
-  // (transform only, for smoothness); once it's settled, each word fades
-  // 50% -> 100% opacity, cascading left-to-right and top line first.
   useGSAP(() => {
     const heading = headingRef.current;
+    const subheading = subheadingRef.current;
+
     if (!heading) {
       return;
     }
 
-    const split = new SplitText(heading, { type: 'lines,words' });
+    const split = new SplitText(heading, { type: 'words' });
+    const subheadingSplit = new SplitText(subheading, { type: 'words' });
 
-    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    const tl = gsap.timeline();
 
-    tl.from(heading, {
-      yPercent: 100,
-      duration: 0.8,
-      force3D: true,
-    }).fromTo(
-      split.words,
-      { opacity: 0.5 },
+    tl.from(split.words, {
+      y: 100,
+      autoAlpha: 0,
+      stagger: {
+        amount: 0.5,
+        from: 'random',
+      },
+    }).from(
+      subheadingSplit.words,
       {
-        opacity: 1,
-        duration: 0.5,
-        ease: 'power2.out',
-        stagger: 0.07,
-      }
+        y: 100,
+        autoAlpha: 0,
+        stagger: {
+          amount: 0.85,
+          from: 'random',
+        },
+      },
+      '-=1'
     );
-
-    return () => split.revert();
   }, []);
 
   // Scroll to the upload section
@@ -188,7 +192,7 @@ export default function Home() {
           In Seconds. Free.
         </h1>
 
-        <p className="subtitle">
+        <p ref={subheadingRef} id="subtitle" className="subtitle">
           Turn sketches and uploads into clear visuals—iterate quickly and
           preview renders without a heavyweight workflow.
         </p>
